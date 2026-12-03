@@ -21,6 +21,7 @@ export function DeductionWorkspace() {
     puzzle, puzzleSolved, mode, levelNumber, handleCellClick, handleShapeSelect, handleUndo,
     clueOrder, setClueOrder, pinnedClues, togglePin, pencilMarks, togglePencilMark, toolOrder, setToolOrder,
   } = useGame();
+  const [celebrating, setCelebrating] = useState<typeof puzzle>(null);
   const [active, setActive] = useState<number | null>(null);
   const [inspected, setInspected] = useState<[number, number] | null>(null);
   const [tool, setTool] = useState<BoardTool>('place');
@@ -35,6 +36,7 @@ export function DeductionWorkspace() {
     if (!puzzle || grid[row][col].shape === shape) return;
     const before = puzzle.currentConstraintStatuses;
     handleShapeSelect(row, col, shape);
+    if (puzzle.isPuzzleSolved()) setCelebrating(puzzle);
     const newlyMet = clues.filter((_, i) => before[i] !== 'satisfied' && puzzle.currentConstraintStatuses[i] === 'satisfied');
     const names = newlyMet.slice(0, 2).map(clue => {
       const { scope, rule } = clueText(clue);
@@ -50,7 +52,7 @@ export function DeductionWorkspace() {
         pinnedScopes={pinnedClues.map(i => clues[i]).filter(Boolean)} activeScope={active === null ? undefined : clues[active]}
         tool={tool} inspected={inspected} onInspect={(row, col) => { setInspected([row, col]); setActive(null); }}
         marks={pencilMarks} toggleMark={togglePencilMark} solved={puzzleSolved} />
-        {puzzleSolved && <SolveEffect signature={mode === 'campaign' && levelNumber === 10002} />}
+        {puzzleSolved && celebrating === puzzle && <SolveEffect signature={mode === 'campaign' && levelNumber === 10002} onComplete={() => setCelebrating(null)} />}
       </div>
       <div className="ded-toolbox">
         <div className="ded-tools" role="group" aria-label="Deduction tools">
