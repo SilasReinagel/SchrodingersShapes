@@ -19,7 +19,7 @@ export class CurrentPuzzle {
 
   public canMove(x: number, y: number): boolean {
     // Bounds check first for early return
-    if (y < 0 || y >= this.currentBoard.length || 
+    if (!Number.isInteger(x) || !Number.isInteger(y) || y < 0 || y >= this.currentBoard.length ||
         x < 0 || x >= this.currentBoard[0].length) {
       return false;
     }
@@ -27,7 +27,7 @@ export class CurrentPuzzle {
   }
   
   public makeMove(x: number, y: number, shape: ShapeId): boolean {
-    if (!this.canMove(x, y)) {
+    if (!this.canMove(x, y) || this.currentBoard[y][x].shape === shape) {
       return false;
     }
 

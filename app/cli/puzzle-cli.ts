@@ -173,7 +173,7 @@ function displayBoard(board: GameBoard): string {
   return lines.join('\n');
 }
 
-function describeConstraint(constraint: ConstraintDefinition, width: number, height: number): string {
+function describeConstraint(constraint: ConstraintDefinition): string {
   if (isCellConstraint(constraint)) {
     const tile = tileToString(constraint.x, constraint.y);
     const shapeName = ShapeNames[constraint.rule.shape];
@@ -217,9 +217,6 @@ function describeConstraint(constraint: ConstraintDefinition, width: number, hei
 }
 
 function displayConstraints(board: GameBoard, constraints: ConstraintDefinition[]): string {
-  const height = board.length;
-  const width = board[0]?.length || 0;
-  
   const lines: string[] = ['CONSTRAINTS:'];
   
   let satisfied = 0;
@@ -229,7 +226,7 @@ function displayConstraints(board: GameBoard, constraints: ConstraintDefinition[
   constraints.forEach((constraint, i) => {
     const state = getConstraintState(board, constraint);
     const symbol = STATE_SYMBOLS[state];
-    const description = describeConstraint(constraint, width, height);
+    const description = describeConstraint(constraint);
     
     if (state === 'satisfied') satisfied++;
     else if (state === 'violated') violated++;

@@ -75,6 +75,7 @@ export const Designer = () => {
   const batchCountRef = useRef<Record<Difficulty, number>>(INITIAL_BATCH_COUNTS);
 
   useEffect(() => {
+    const workers = workersRef.current;
     // Initialize workers
     DIFFICULTIES.forEach(difficulty => {
       workersRef.current[difficulty] = new Worker(
@@ -150,9 +151,9 @@ export const Designer = () => {
 
     // Cleanup workers on unmount
     return () => {
-      Object.values(workersRef.current).forEach(worker => worker.terminate());
+      Object.values(workers).forEach(worker => worker.terminate());
     };
-  }, []);
+  }, [config.batchSize, config.totalPuzzles]);
 
   const handleConfigChange = (field: keyof AnalysisConfig, value: number) => {
     setConfig(prev => ({ ...prev, [field]: value }));

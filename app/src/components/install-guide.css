@@ -1,0 +1,24 @@
+.install-guide {
+  position: relative;
+  color: #e4e9ff;
+  font: 500 .875rem/1.5 'Nunito', system-ui, sans-serif;
+  text-align: start;
+}
+.install-guide summary, .install-guide button {
+  min-height: 44px;
+  cursor: pointer;
+  color: #b8eaff;
+  font: inherit;
+  font-weight: 700;
+}
+.install-guide summary { align-content: center; padding: .45rem .25rem; }
+.install-guide button {
+  padding: .45rem .8rem;
+  border: 1px solid #61849f;
+  border-radius: .65rem;
+  background: #18283c;
+}
+.install-guide button:disabled { cursor: wait; opacity: .68; }
+.install-guide :is(summary,button):focus-visible { outline: 2px solid #93eaff; outline-offset: 2px; }
+.install-guide__body, .install-guide__update { display: grid; gap: .5rem; padding: .35rem .25rem; }
+.install-guide p { margin: 0; }

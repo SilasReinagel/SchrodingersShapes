@@ -5,7 +5,8 @@ import {
   getNextLevelNumber,
   getPreviousLevelNumber,
   getStartingLevelNumber,
-  formatLevelNumber
+  formatLevelNumber,
+  stepCampaignLevel
 } from './LevelNumber';
 
 describe('LevelNumber', () => {
@@ -134,3 +135,24 @@ describe('LevelNumber', () => {
 });
 
 
+
+describe('campaign difficulty progression', () => {
+  it('visits eight puzzles in each tier before continuing the following batch', () => {
+    expect(stepCampaignLevel(10006, 1)).toBe(10007);
+    expect(stepCampaignLevel(10007, 1)).toBe(20000);
+    expect(stepCampaignLevel(20000, -1)).toBe(10007);
+    expect(stepCampaignLevel(50007, 1)).toBe(10008);
+    expect(stepCampaignLevel(59999, 1)).toBe(10000);
+  });
+  it('can traverse every original level ID exactly once in either direction', () => {
+    const seen = new Set<number>();
+    let level = 10000;
+    for (let i = 0; i < 50000; i++) {
+      seen.add(level);
+      const next = stepCampaignLevel(level, 1);
+      if (stepCampaignLevel(next, -1) !== level) throw new Error('Navigation is not reversible at ' + level);
+      level = next;
+    }
+    expect(seen.size).toBe(50000); expect(level).toBe(10000);
+  });
+});

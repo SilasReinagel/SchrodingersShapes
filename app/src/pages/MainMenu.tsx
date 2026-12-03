@@ -1,91 +1,50 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import { useState } from 'react';
+import { playCountsEnabled, setPlayCountsEnabled } from '../game/labEvents';
 import { Link } from 'react-router-dom';
-import { TopBar } from '../components/TopBar';
-import { CatShape } from '../game/types';
-import { Shape } from '../components/shapes/Shape';
+import { ArrowRightIcon, ArrowUpRightIcon, PlayIcon } from '@heroicons/react/24/solid';
+import { useGame } from '../contexts/GameContext';
+import { getDailyId } from '../game/daily';
+import { InstallGuide } from '../components/InstallGuide';
 
-export const MainMenu: React.FC = () => {
+export function MainMenu() {
+  const { completedLevels, completedChallenges, levelNumber, moveCount, mode } = useGame();
+  const [countsEnabled, setCountsEnabled] = useState(playCountsEnabled);
+  const dailyId = getDailyId();
+  const hasStarted = completedLevels.length > 0 || levelNumber !== 10000 || (mode === 'campaign' && moveCount > 0);
+  const today = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date());
+
   return (
-    <div className="flex flex-col min-h-screen">
-      <div className="h-screen text-text-primary relative overflow-hidden flex flex-col">
-        <TopBar />
-
-        {/* Main Content */}
-        <main className="flex-1 container mx-auto px-4 py-2 relative z-10 flex items-center justify-center overflow-hidden">
-          <div className="flex flex-col items-center justify-center w-full max-w-2xl">
-            {/* Animated Cat Shape */}
-            <motion.div 
-              className="mb-12 relative"
-              initial={{ scale: 0.5, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ 
-                type: "spring",
-                duration: 1.5,
-                bounce: 0.5
-              }}
-            >
-              {/* Background glow effect */}
-              <motion.div
-                className="absolute inset-0 bg-gradient-to-r from-shape-square via-shape-circle to-shape-triangle rounded-full blur-2xl"
-                animate={{
-                  scale: [1, 1.2, 1],
-                  opacity: [0.3, 0.5, 0.3]
-                }}
-                transition={{
-                  duration: 3,
-                  repeat: Infinity,
-                  ease: "easeInOut"
-                }}
-              />
-              
-              {/* Cat Shape */}
-              <motion.div
-                className="relative w-48 h-48 md:w-64 md:h-64"
-                animate={{
-                  y: [0, -10, 0],
-                  rotate: [0, 5, -5, 0]
-                }}
-                transition={{
-                  duration: 5,
-                  repeat: Infinity,
-                  ease: "easeInOut"
-                }}
-              >
-                <Shape type={CatShape} />
-              </motion.div>
-            </motion.div>
-
-            {/* Menu Options */}
-            <motion.div
-              className="w-full space-y-4 mt-6"
-              initial={{ y: 20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.5 }}
-            >
-              <Link to="/game" className="block">
-                <motion.button
-                  className="w-full py-4 px-8 bg-panel-bg text-text-primary rounded-xl font-fredoka font-bold text-lg hover:bg-cell-hover transition-colors border border-cell-border"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  Play Game
-                </motion.button>
-              </Link>
-
-              <Link to="/tutorial" className="block">
-                <motion.button
-                  className="w-full py-4 px-8 bg-panel-bg text-text-primary rounded-xl font-fredoka font-bold text-lg hover:bg-cell-hover transition-colors border border-cell-border"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  How to Play
-                </motion.button>
-              </Link>
-            </motion.div>
+    <main id="main-content" className="lab-home lab-width">
+      <section className="home-feature" aria-labelledby="game-title">
+        <div className="home-illustration" aria-hidden="true">
+          <img src="/art/observatory-hero.webp" fetchPriority="high" alt="" width="1080" height="720" />
+        </div>
+        <div className="home-intro">
+          <p className="game-byline">A puzzle game by Silas Reinagel</p>
+          <h1 id="game-title">Schrödinger’s<br /><em>Shapes</em></h1>
+          <p className="home-description">A cat can be a circle and a square. Follow the clues and decide which cats to leave alone.</p>
+          <div className="home-actions">
+            <Link to="/game" className="lab-primary"><PlayIcon aria-hidden="true" />{hasStarted ? 'Continue playing' : 'Play campaign'}</Link>
+            <Link className="lab-text-link" to="/tutorial">How to play <ArrowRightIcon aria-hidden="true" /></Link>
           </div>
-        </main>
+        </div>
+      </section>
+      <div className="home-destinations">
+        <Link className="destination destination-daily" to={'/challenge/' + dailyId} state={{ fromDailyMenu: true }}>
+          <span className="daily-orbit" aria-hidden="true"><i /><b /></span>
+          <span><small>{today} · {completedChallenges.includes(dailyId) ? 'Solved' : 'Daily puzzle'}</small><strong>Daily Experiment</strong><span className="destination-desc">One shared puzzle. Challenge a friend.</span></span>
+          <ArrowUpRightIcon aria-hidden="true" />
+        </Link>
+        <Link className="destination destination-notebook" to="/notebook">
+          <span className="notebook-emblem" aria-hidden="true"><i>✦</i></span>
+          <span><small>Your collection</small><strong>Field Notebook</strong><span className="destination-desc">Discoveries and lab palettes.</span></span>
+          <ArrowUpRightIcon aria-hidden="true" />
+        </Link>
       </div>
-    </div>
+      <footer className="home-foot">
+        <details className="lab-privacy"><summary>Play stats</summary><label><input type="checkbox" checked={countsEnabled} onChange={event => { setPlayCountsEnabled(event.target.checked); setCountsEnabled(playCountsEnabled()); }} /> Share anonymous play counts</label><p>Count solves and friend challenges. Puzzle answers stay on this device.</p></details>
+        <InstallGuide force />
+      </footer>
+    </main>
   );
-}; 
+}

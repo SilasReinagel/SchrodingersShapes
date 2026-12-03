@@ -113,3 +113,21 @@ export const formatLevelNumber = (levelNumber: number): string => {
 };
 
 
+
+/**
+ * The campaign visits eight seeds of each difficulty before starting the next
+ * group of eight. The displayed level number stays compatible with old saves.
+ */
+export function stepCampaignLevel(levelNumber: number, direction: 1 | -1): number {
+  const groupSize = 8;
+  const difficultyCount = 5;
+  const tierIndex = Math.floor(levelNumber / SEEDS_PER_DIFFICULTY) - 1;
+  const seed = levelNumber % SEEDS_PER_DIFFICULTY;
+  const group = Math.floor(seed / groupSize);
+  const rank = (group * difficultyCount + tierIndex) * groupSize + seed % groupSize;
+  const levelCount = difficultyCount * SEEDS_PER_DIFFICULTY;
+  const next = (rank + direction + levelCount) % levelCount;
+  const nextGroup = Math.floor(next / (difficultyCount * groupSize));
+  const nextTier = Math.floor(next / groupSize) % difficultyCount + 1;
+  return nextTier * SEEDS_PER_DIFFICULTY + nextGroup * groupSize + next % groupSize;
+}

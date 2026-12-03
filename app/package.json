@@ -1,7 +1,7 @@
 {
   "name": "src",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "test": "vitest run",
     "lint": "eslint .",
     "preview": "vite preview",
+    "test:offline": "node scripts/test-offline-release.mjs",
     "compile": "tsc -b",
     "test:watch": "vitest",
     "storybook": "storybook dev -p 6006",

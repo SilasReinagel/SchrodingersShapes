@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ConstraintDefinition, 
@@ -13,7 +13,7 @@ import { ScopeIcon } from './ScopeIcon';
 import { OperatorDisplay } from './OperatorDisplay';
 import { ShapeIcon } from './ShapeIcon';
 import { ConstraintHover } from './ConstraintHover';
-import { CheckIcon, XMarkIcon } from '@heroicons/react/24/solid';
+import { CheckIcon, QuestionMarkCircleIcon, XMarkIcon } from '@heroicons/react/24/solid';
 
 // Re-export for backwards compatibility
 export type { ConstraintState };
@@ -81,7 +81,7 @@ const getCountDisplay = (constraint: ConstraintDefinition): string | null => {
 /**
  * Check if shape should show forbidden overlay
  */
-const isForbidden = (_constraint: ConstraintDefinition): boolean => {
+const isForbidden = (): boolean => {
   // Don't show forbidden overlay when operator displays "≠" symbol
   // The ≠ symbol itself is sufficient to indicate the constraint
   return false;
@@ -100,26 +100,51 @@ export const ConstraintRow: React.FC<ConstraintRowProps> = ({
   grid,
   flipXY = false
 }) => {
-  const [isHovered, setIsHovered] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const rowRef = useRef<HTMLDivElement>(null);
-  
-  const handleMouseEnter = useCallback(() => {
-    setIsHovered(true);
-    if (rowRef.current) {
-      setAnchorRect(rowRef.current.getBoundingClientRect());
-    }
-  }, []);
-  
-  const handleMouseLeave = useCallback(() => {
-    setIsHovered(false);
-    setAnchorRect(null);
-  }, []);
   
   const operator = getOperator(constraint);
   const shapeId = getShape(constraint);
   const countDisplay = getCountDisplay(constraint);
-  const forbidden = isForbidden(constraint);
+  const forbidden = isForbidden();
+
+  useEffect(() => {
+    if (!isHelpOpen) return;
+
+    const closeHelp = (event: PointerEvent) => {
+      if (rowRef.current?.contains(event.target as Node)) return;
+      setIsHelpOpen(false);
+      setAnchorRect(null);
+    };
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsHelpOpen(false);
+        setAnchorRect(null);
+      }
+    };
+
+    document.addEventListener('pointerdown', closeHelp);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeHelp);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isHelpOpen]);
+
+  const toggleHelp = () => {
+    if (isHelpOpen) {
+      setIsHelpOpen(false);
+      setAnchorRect(null);
+      return;
+    }
+
+    if (rowRef.current) {
+      setAnchorRect(rowRef.current.getBoundingClientRect());
+      setIsHelpOpen(true);
+    }
+  };
 
   // Background tint based on status
   const statusBgClass = status === 'satisfied'
@@ -147,15 +172,13 @@ export const ConstraintRow: React.FC<ConstraintRowProps> = ({
         })
       }}
       className={`
-        relative flex items-center gap-3 px-2 py-1.5 rounded-lg
+        relative flex items-center gap-3 pl-2 pr-5 py-1.5 rounded-lg
         transition-colors duration-200
         ${statusBgClass}
       `}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
     >
       <AnimatePresence>
-        {isHovered && (
+        {isHelpOpen && (
           <ConstraintHover
             constraint={constraint}
             grid={grid}
@@ -167,6 +190,25 @@ export const ConstraintRow: React.FC<ConstraintRowProps> = ({
           />
         )}
       </AnimatePresence>
+      <button
+        type="button"
+        aria-label="Explain clue"
+        aria-expanded={isHelpOpen}
+        className={`
+          absolute right-0.5 top-0.5 z-10 flex h-4 w-4 items-center justify-center rounded-full
+          text-cyan-100/70 transition-colors hover:text-cyan-100 focus:outline-none focus:ring-1 focus:ring-cyan-300/70
+          ${isHelpOpen ? 'text-cyan-100' : ''}
+        `}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+        }}
+        onClick={(event) => {
+          event.stopPropagation();
+          toggleHelp();
+        }}
+      >
+        <QuestionMarkCircleIcon className="h-4 w-4 drop-shadow-[0_0_4px_rgba(79,195,247,0.65)]" />
+      </button>
       {/* Scope indicator (grid matching board size) */}
       <div className="flex-shrink-0">
         <ScopeIcon constraint={constraint} boardWidth={boardWidth} boardHeight={boardHeight} size="md" flipXY={flipXY} />

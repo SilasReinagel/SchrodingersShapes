@@ -362,7 +362,7 @@ export class PuzzleGenerator {
         break;
         
       case 'row_count':
-      case 'col_count':
+      case 'col_count': {
         // ROW/COLUMN COUNTS ARE THE HEART OF THE PUZZLE
         // These force players to cross-reference and deduce
         score = 100;  // Highest base priority!
@@ -380,8 +380,9 @@ export class PuzzleGenerator {
           score += 15;  // Requires careful tracking
         }
         break;
-        
-      case 'global_count':
+      }
+
+      case 'global_count': {
         // Global counts are good for overall constraint
         score = 70;
         // Zero counts are very constraining
@@ -390,6 +391,7 @@ export class PuzzleGenerator {
         const total = config.width * config.height;
         if (fact.count === total) score += 30;
         break;
+      }
     }
     
     return score;
@@ -453,7 +455,7 @@ export class PuzzleGenerator {
     const catFactIdx = facts.findIndex(f => f.type === 'global_count' && f.shape === CatShape);
     if (catFactIdx !== -1) {
       const catFact = facts[catFactIdx];
-      const catConstraint = this.factToConstraint(catFact, config.width);
+      const catConstraint = this.factToConstraint(catFact);
       if (catConstraint) {
         constraints.push(catConstraint);
         this.updateQuotasForConstraint(catConstraint);
@@ -478,7 +480,7 @@ export class PuzzleGenerator {
       // Skip facts that exceeded quotas during scoring
       if (score < 0) continue;
       
-      const constraint = this.factToConstraint(fact, config.width);
+      const constraint = this.factToConstraint(fact);
       if (!constraint) continue;
       
       // Check if constraint is redundant or conflicting
@@ -520,7 +522,7 @@ export class PuzzleGenerator {
     for (const { fact } of candidates) {
       if (combined.length >= config.maxConstraints) break;
 
-      const constraint = this.factToConstraint(fact, config.width);
+      const constraint = this.factToConstraint(fact);
       if (!constraint) continue;
 
       if (this.isRedundantOrConflicting(constraint, combined)) continue;
@@ -535,7 +537,7 @@ export class PuzzleGenerator {
   /**
    * Convert a fact to a constraint
    */
-  private static factToConstraint(fact: Fact, _width: number): ConstraintDefinition | null {
+  private static factToConstraint(fact: Fact): ConstraintDefinition | null {
     switch (fact.type) {
       case 'row_count':
         return {

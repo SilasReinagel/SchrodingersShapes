@@ -1,334 +1,104 @@
-import { motion, LayoutGroup } from 'framer-motion';
-import { useState, useRef, useMemo, useEffect } from 'react';
-import { GameBoard, ShapeId, CatShape } from '../../game/types';
+import { Fragment, useRef, useState } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
+import { LockClosedIcon } from '@heroicons/react/24/solid';
+import { CatShape, ShapeNames } from '../../game/types';
+import type { ConstraintDefinition, GameBoard, ShapeId } from '../../game/types';
+import { cellName, inClueScope } from '../constraints/clueText';
 import { Shape } from '../shapes/Shape';
-import { ShapePicker, PICKER_WIDTH, PICKER_HEIGHT } from '../shapes/ShapePicker';
-import { createGridGlowFilter } from '../../constants/glowColors';
-import { computeBoardFrameHeight } from './boardSizing';
+import { ShapePicker } from '../shapes/ShapePicker';
+import '../deduction.css';
+
+export type BoardTool = 'place' | 'inspect' | 'notes';
 
 interface GridProps {
   grid: GameBoard;
   onCellClick: (row: number, col: number) => void;
   onShapeSelect: (row: number, col: number, shape: ShapeId) => void;
   flipXY?: boolean;
+  tool?: BoardTool;
+  pinnedScopes?: ConstraintDefinition[];
+  activeScope?: ConstraintDefinition;
+  inspected?: [number, number] | null;
+  onInspect?: (row: number, col: number) => void;
+  marks?: Record<string, ShapeId[]>;
+  toggleMark?: (row: number, col: number, shape: ShapeId) => void;
+  solved?: boolean;
 }
 
-interface PickerState {
-  isOpen: boolean;
-  position: { x: number; y: number };
-  cellRect: { x: number; y: number; width: number; height: number };
-  row: number;
-  col: number;
-  cellId: string;
-  selectedShape: ShapeId | null;
-}
+const noteSymbols = ['✧', '■', '●', '▲'];
 
-// Board padding for the sliceable frame (x = horizontal, y = vertical)
-const BOARD_PADDING_X = 30;
-const BOARD_PADDING_Y = 56;
-
-// 9-slice border image settings
-// The slice value determines how much of each corner is preserved (in pixels from the source image)
-// board_3x2_sliceable.png is 1024x768, corners appear to be ~60px
-const BORDER_SLICE = 60;
-
-// Content Y offset to account for asymmetric padding in the board image (top has more than bottom)
-const CONTENT_OFFSET_Y = 5;
-
-// Reference dimensions for consistent board sizing across all difficulties
-const REFERENCE_CELL_SIZE = 100; // Base cell size before viewport adjustments
-const REFERENCE_GAP_RATIO = 0.1; // Gap as percentage of cell size
-
-export const Grid: React.FC<GridProps> = ({ grid, onCellClick, onShapeSelect, flipXY = false }) => {
+export function Grid({
+  grid, onCellClick, onShapeSelect, flipXY = false, tool = 'place', pinnedScopes = [],
+  activeScope, inspected, onInspect, marks = {}, toggleMark, solved = false,
+}: GridProps) {
+  const [picker, setPicker] = useState<[number, number] | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const [picker, setPicker] = useState<PickerState>({
-    isOpen: false,
-    position: { x: 0, y: 0 },
-    cellRect: { x: 0, y: 0, width: 0, height: 0 },
-    row: 0,
-    col: 0,
-    cellId: '',
-    selectedShape: null
-  });
+  const width = flipXY ? grid.length : (grid[0]?.length ?? 0);
+  const height = flipXY ? (grid[0]?.length ?? 0) : grid.length;
 
-  const handleCellClick = (row: number, col: number, event: React.MouseEvent) => {
-    const cell = grid[row][col];
-    if (cell.shape === CatShape && !cell.locked) {
-      const cellElement = event.currentTarget as HTMLElement;
-      const rect = cellElement.getBoundingClientRect();
-      
-      // Calculate cell center
-      const cellCenterX = rect.left + rect.width / 2;
-      const cellCenterY = rect.top + rect.height / 2;
-      
-      // Position picker centered on cell (same center X and Y)
-      const x = cellCenterX - PICKER_WIDTH / 2;
-      const y = cellCenterY - PICKER_HEIGHT / 2;
-
-      const cellId = `cell-${row}-${col}`;
-
-      setPicker({
-        isOpen: true,
-        position: { x, y },
-        cellRect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
-        row,
-        col,
-        cellId,
-        selectedShape: null
-      });
+  function openCell(row: number, col: number) {
+    if (solved) return;
+    if (tool === 'inspect' || grid[row][col].locked) {
+      onInspect?.(row, col);
+      return;
     }
-    onCellClick(row, col);
-  };
+    if (tool === 'place' && grid[row][col].shape === CatShape) onCellClick(row, col);
+    setPicker([row, col]);
+  }
 
-  const handleShapeSelect = (shape: Exclude<ShapeId, 0>) => {
-    // Store the selected shape and close picker
-    setPicker(prev => ({ 
-      ...prev, 
-      isOpen: false,
-      selectedShape: shape 
-    }));
-    
-    // Trigger the shape selection (this updates the grid state)
-    onShapeSelect(picker.row, picker.col, shape);
-  };
-
-  // Get grid dimensions
-  const height = grid.length;
-  const width = grid[0].length;
-  
-  // Swap dimensions if flipXY is true
-  const displayWidth = flipXY ? height : width;
-  const displayHeight = flipXY ? width : height;
-
-  // Memoize viewport size to avoid recalculating on every render
-  const [viewportSize, setViewportSize] = useState({ width: window.innerWidth, height: window.innerHeight });
-
-  useEffect(() => {
-    let timeoutId: ReturnType<typeof setTimeout>;
-    
-    const handleResize = () => {
-      // Debounce resize events to avoid excessive recalculations
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        setViewportSize({ width: window.innerWidth, height: window.innerHeight });
-      }, 100);
+  function moveFocus(event: KeyboardEvent<HTMLButtonElement>, row: number, col: number) {
+    const keys: Record<string, [number, number]> = {
+      ArrowUp: [row - 1, col], ArrowDown: [row + 1, col], ArrowLeft: [row, col - 1], ArrowRight: [row, col + 1],
+      Home: [row, 0], End: [row, width - 1],
     };
-
-    window.addEventListener('resize', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      clearTimeout(timeoutId);
-    };
-  }, []);
-
-  // Memoize board dimensions and scale for consistent height across all difficulties
-  const { cellSize, gap, scale } = useMemo(() => {
-    const viewportWidth = viewportSize.width;
-    const viewportHeight = viewportSize.height;
-    
-    const targetBoardHeight = computeBoardFrameHeight(viewportWidth, viewportHeight);
-    
-    // Use a consistent cell size for the actual grid (makes cells look uniform)
-    const actualCellSize = REFERENCE_CELL_SIZE;
-    const actualGap = Math.max(8, actualCellSize * REFERENCE_GAP_RATIO);
-    
-    // Calculate the actual board height for this grid (use displayHeight for flipped grids)
-    const actualBoardHeight = displayHeight * actualCellSize + (displayHeight - 1) * actualGap + BOARD_PADDING_Y * 2;
-    
-    // Scale factor to make this board match the target height
-    const scale = targetBoardHeight / actualBoardHeight;
-    
-    return {
-      cellSize: actualCellSize,
-      gap: actualGap,
-      scale,
-      targetBoardHeight
-    };
-  }, [viewportSize.width, viewportSize.height, displayHeight]);
-
-  // Swap padding if flipXY is true
-  const paddingX = flipXY ? BOARD_PADDING_Y : BOARD_PADDING_X;
-  const paddingY = flipXY ? BOARD_PADDING_X : BOARD_PADDING_Y;
-
-  // Calculate the total grid content size (before scaling)
-  const gridContentWidth = displayWidth * cellSize + (displayWidth - 1) * gap;
-  const gridContentHeight = displayHeight * cellSize + (displayHeight - 1) * gap;
-  
-  // Calculate scaled dimensions for the wrapper
-  const scaledWidth = (gridContentWidth + paddingX * 2) * scale;
-  const scaledHeight = (gridContentHeight + paddingY * 2) * scale;
-
-  // Generate cellId for layoutId matching
-  const getCellId = (row: number, col: number) => `cell-${row}-${col}`;
+    const dest = keys[event.key];
+    if (!dest) return;
+    event.preventDefault();
+    gridRef.current?.querySelector<HTMLButtonElement>('[data-spot="' + dest.join('-') + '"]')?.focus();
+  }
 
   return (
-    <LayoutGroup>
-      {/* Wrapper div with margin to allow glow to show - glow extends ~30px outward */}
-      {/* Using explicit dimensions to account for scaling */}
-      <div style={{ 
-        margin: '40px', 
-        display: 'inline-flex', 
-        overflow: 'visible',
-        width: scaledWidth,
-        height: scaledHeight,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-        <motion.div
-          ref={gridRef}
-          className="board-frame relative flex items-center justify-center"
-          initial={{ scale: 0.95 * scale, opacity: 0 }}
-          animate={{ scale: scale, opacity: 0.8 }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
-          style={{
-            width: gridContentWidth + paddingX * 2,
-            height: gridContentHeight + paddingY * 2,
-            padding: `${paddingY}px ${paddingX}px`,
-            // 9-slice border image - corners stay fixed, edges and center stretch
-            borderStyle: 'solid',
-            borderWidth: `${paddingY}px ${paddingX}px`,
-            borderImageSource: 'url(/art/board_3x2_sliceable.png)',
-            borderImageSlice: `${BORDER_SLICE} fill`,
-            borderImageRepeat: 'stretch',
-            // Use only filter drop-shadow - follows the actual rendered shape
-            // box-shadow creates rectangular glow that doesn't match rounded corners
-            filter: createGridGlowFilter(),
-            transformOrigin: 'center center',
-          }}
-        >
-          {/* Animated diagonal shine overlay - covers frame + board (hidden for now)
-          <motion.div
-            className="absolute pointer-events-none z-20 overflow-hidden"
-            style={{ 
-              top: `-${paddingY}px`,
-              left: `-${paddingX}px`,
-              right: `-${paddingX}px`,
-              bottom: `-${paddingY}px`,
-              borderRadius: '16px',
-            }}
-          >
-            <motion.div
-              className="absolute inset-0"
-              animate={{
-                x: ['-100%', '200%'],
-              }}
-              transition={{
-                duration: 2.5,
-                repeat: Infinity,
-                repeatDelay: 6,
-                ease: 'easeInOut',
-              }}
-              style={{
-                background: `linear-gradient(
-                  135deg,
-                  transparent 0%,
-                  transparent 42%,
-                  rgba(255, 255, 255, 0.15) 46%,
-                  rgba(255, 255, 255, 0.35) 50%,
-                  rgba(255, 255, 255, 0.15) 54%,
-                  transparent 58%,
-                  transparent 100%
-                )`,
-                width: '100%',
-                height: '100%',
-              }}
-            />
-          </motion.div>
-          */}
-          <div 
-            className="grid relative z-10"
-            style={{ 
-              gridTemplateColumns: `repeat(${displayWidth}, ${cellSize}px)`,
-              gridTemplateRows: `repeat(${displayHeight}, ${cellSize}px)`,
-              gap: `${gap}px`,
-              width: 'fit-content',
-            height: 'fit-content',
-            transform: `translateY(${CONTENT_OFFSET_Y}px)`,
-          }}
-        >
-          {flipXY ? (
-            // Transposed rendering: iterate by rows first (displayHeight), then columns (displayWidth)
-            Array.from({ length: displayHeight }, (_, displayRow) =>
-              Array.from({ length: displayWidth }, (_, displayCol) => {
-                // Map display position back to original grid position
-                // For transpose: originalRow = displayCol, originalCol = displayRow
-                const originalRow = displayCol;
-                const originalCol = displayRow;
-                const cell = grid[originalRow][originalCol];
-                const cellId = getCellId(originalRow, originalCol);
-                const isPickerTarget = picker.cellId === cellId;
-                const shouldUseLayoutId = isPickerTarget && picker.selectedShape !== null;
-                
-                return (
-                  <motion.div
-                    key={cellId}
-                    className={`grid-cell-art ${cell.shape === CatShape && !cell.locked ? 'cursor-pointer' : ''}`}
-                    style={{ 
-                      width: `${cellSize}px`, 
-                      height: `${cellSize}px`,
-                      backgroundImage: 'url(/art/shape_cell_01.png)',
-                      backgroundSize: '100% 100%',
-                      backgroundRepeat: 'no-repeat',
-                    }}
-                    whileHover={cell.shape === CatShape && !cell.locked ? { scale: 1.02 } : undefined}
-                    whileTap={cell.shape === CatShape && !cell.locked ? { scale: 0.98 } : undefined}
-                    onClick={(e) => handleCellClick(originalRow, originalCol, e)}
-                  >
-                    <Shape 
-                      type={cell.shape} 
-                      isLocked={cell.locked}
-                      layoutId={shouldUseLayoutId ? `shape-${cellId}-${picker.selectedShape}` : undefined}
-                    />
-                  </motion.div>
-                );
-              })
-            ).flat()
-          ) : (
-            // Normal rendering: iterate by rows first, then columns
-            grid.map((row, rowIndex) => (
-              row.map((cell, colIndex) => {
-                const cellId = getCellId(rowIndex, colIndex);
-                const isPickerTarget = picker.cellId === cellId;
-                const shouldUseLayoutId = isPickerTarget && picker.selectedShape !== null;
-                
-                return (
-                  <motion.div
-                    key={cellId}
-                    className={`grid-cell-art ${cell.shape === CatShape && !cell.locked ? 'cursor-pointer' : ''}`}
-                    style={{ 
-                      width: `${cellSize}px`, 
-                      height: `${cellSize}px`,
-                      backgroundImage: 'url(/art/shape_cell_01.png)',
-                      backgroundSize: '100% 100%',
-                      backgroundRepeat: 'no-repeat',
-                    }}
-                    whileHover={cell.shape === CatShape && !cell.locked ? { scale: 1.02 } : undefined}
-                    whileTap={cell.shape === CatShape && !cell.locked ? { scale: 0.98 } : undefined}
-                    onClick={(e) => handleCellClick(rowIndex, colIndex, e)}
-                  >
-                    <Shape 
-                      type={cell.shape} 
-                      isLocked={cell.locked}
-                      layoutId={shouldUseLayoutId ? `shape-${cellId}-${picker.selectedShape}` : undefined}
-                    />
-                  </motion.div>
-                );
-              })
-            ))
-          )}
-        </div>
-
-        {picker.isOpen && (
-          <ShapePicker
-            position={picker.position}
-            cellRect={picker.cellRect}
-            targetCellId={picker.cellId}
-            onSelect={handleShapeSelect}
-            onClose={() => setPicker(prev => ({ ...prev, isOpen: false }))}
-          />
-        )}
-        </motion.div>
+    <div className="ded-grid-wrap">
+      <div className="ded-grid" ref={gridRef} role="group" aria-label="Puzzle board"
+        style={{ '--cols': width, '--rows': height } as CSSProperties}>
+        <span />
+        {Array.from({ length: width }, (_, col) => <span aria-hidden="true" className="ded-axis" key={col}>{col + 1}</span>)}
+        {Array.from({ length: height }, (_, visualRow) => (
+          <Fragment key={visualRow}>
+            <span className="ded-axis" aria-hidden="true">{String.fromCharCode(65 + visualRow)}</span>
+            {Array.from({ length: width }, (_, visualCol) => {
+              const row = flipXY ? visualCol : visualRow;
+              const col = flipXY ? visualRow : visualCol;
+              const cell = grid[row][col];
+              const notes = marks[[row, col].join(',')] ?? [];
+              const pinCount = pinnedScopes.filter(clue => inClueScope(clue, row, col)).length;
+              const active = activeScope && inClueScope(activeScope, row, col);
+              const selected = inspected?.[0] === row && inspected[1] === col;
+              const location = cellName(visualRow, visualCol);
+              const label = [location, ShapeNames[cell.shape], cell.locked ? 'fixed' : '', notes.length ? 'notes ' + notes.map(x => ShapeNames[x]).join(', ') : ''].filter(Boolean).join(', ');
+              return (
+                <button key={col + '-' + row} type="button" className="ded-cell" aria-label={label}
+                  data-spot={visualRow + '-' + visualCol} data-pin-count={pinCount} data-active={active || undefined}
+                  data-selected={selected || undefined} data-fixed={cell.locked || undefined}
+                  onKeyDown={event => moveFocus(event, visualRow, visualCol)} onClick={() => openCell(row, col)}>
+                  <span className="ded-face" aria-hidden="true" key={cell.shape}><Shape type={cell.shape} isLocked={cell.locked} /></span>
+                  {cell.locked && <LockClosedIcon className="ded-lock" aria-hidden="true" />}
+                  {notes.length > 0 && <span className="ded-marks" aria-hidden="true">{notes.map(shape => <b key={shape} data-shape={shape}>{noteSymbols[shape]}</b>)}</span>}
+                </button>
+              );
+            })}
+          </Fragment>
+        ))}
       </div>
-    </LayoutGroup>
+      {picker && !solved && <ShapePicker targetCellId={'cell-' + picker.join('-')}
+        cellLabel={flipXY ? cellName(picker[1], picker[0]) : cellName(...picker)} notes={tool === 'notes'}
+        marked={marks[picker.join(',')]} canRestoreCat={grid[picker[0]][picker[1]].shape !== CatShape}
+        onToggleCatMark={() => toggleMark?.(...picker, CatShape)}
+        onRestoreCat={() => { onShapeSelect(...picker, CatShape); setPicker(null); }}
+        onClose={() => setPicker(null)} onSelect={shape => {
+          if (tool === 'notes') toggleMark?.(...picker, shape);
+          else { onShapeSelect(...picker, shape); setPicker(null); }
+        }} />}
+    </div>
   );
-};
+}
