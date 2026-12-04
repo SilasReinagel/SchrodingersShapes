@@ -1,6 +1,6 @@
 # Schrödinger’s Shapes
 
-A mobile-first deduction game built with React, TypeScript and Vite. A cat can count as several shapes simultaneously. Tap clues to inspect their cells, pin two clues to compare them, and choose which cats to collapse.
+A mobile-first deduction game built with React, TypeScript, and Vite. A cat can count as several shapes simultaneously. Tap clues to inspect their cells, pin two clues to compare them, and choose which cats to collapse.
 
 ## Run and verify
 
