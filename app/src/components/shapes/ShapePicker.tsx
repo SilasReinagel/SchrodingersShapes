@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef } from 'react';
+import { useLayoutEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { CatShape, CircleShape, ShapeNames, SquareShape, TriangleShape } from '../../game/types';
 import type { ShapeId } from '../../game/types';
 import { Shape } from './Shape';
+import { pickerPosition } from './pickerPosition';
 import '../deduction.css';
 
 interface ShapePickerProps {
@@ -29,30 +30,61 @@ export function ShapePicker({
 }: ShapePickerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
-  useEffect(() => {
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    const opener = document.activeElement;
-    element.showModal();
+    const anchor = document.getElementById(targetCellId);
+    const opener = anchor ?? document.activeElement;
+    const viewport = window.visualViewport;
+    element.show();
+    function place() {
+      if (!element) return;
+      const rect = anchor?.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      const left = viewport?.offsetLeft ?? 0;
+      const top = viewport?.offsetTop ?? 0;
+      const right = left + (viewport?.width ?? window.innerWidth);
+      const bottom = top + (viewport?.height ?? window.innerHeight);
+      const bounds = { left, top, right, bottom };
+      const pos = rect ? pickerPosition(rect, box, bounds, anchor?.closest('.ded-board-stage')?.getBoundingClientRect())
+        : { x: (right + left - box.width) / 2, y: (bottom + top - box.height) / 2 };
+      element.style.left = pos.x + 'px';
+      element.style.top = pos.y + 'px';
+    }
+    function dismiss(event: Event) {
+      if (event.target instanceof Node && !element?.contains(event.target) && !anchor?.contains(event.target)) close.current();
+    }
+    function escape(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') { event.preventDefault(); close.current(); }
+    }
+    place();
+    element.querySelector<HTMLElement>('.ded-options button')?.focus({ preventScroll: true });
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('focusin', dismiss);
+    document.addEventListener('keydown', escape);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    viewport?.addEventListener('resize', place);
     return () => {
+      const restore = element.contains(document.activeElement) || document.activeElement === document.body;
+      document.removeEventListener('pointerdown', dismiss, true);
+      document.removeEventListener('focusin', dismiss);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+      viewport?.removeEventListener('resize', place);
       element.close();
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+      if (restore && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
-  }, []);
+  }, [targetCellId]);
 
   return createPortal(
-    <dialog ref={dialog} className="ded-picker" aria-labelledby={title}
-      onCancel={event => { event.preventDefault(); onClose(); }}
-      onClick={event => {
-        if (event.target !== event.currentTarget) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
-      }}>
+    <dialog ref={dialog} className="ded-picker" aria-labelledby={title}>
       <div className="ded-picker-heading">
-        <div>
-          <small>{cellLabel ? 'Cell ' + cellLabel : targetCellId}</small>
-          <h2 id={title}>{notes ? 'Pencil in possibilities' : 'Choose a shape'}</h2>
-        </div>
+        <h2 id={title}>{notes ? 'Pencil marks' : 'Choose a shape'} <small>{cellLabel}</small></h2>
         <button className="ded-icon" aria-label="Close shape picker" onClick={onClose}><XMarkIcon /></button>
       </div>
       <div className="ded-options" data-four={notes && !!onToggleCatMark || undefined}>

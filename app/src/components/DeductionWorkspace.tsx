@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { AdjustmentsHorizontalIcon, ArrowUturnLeftIcon, MagnifyingGlassIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
+import { useState, type ReactNode } from 'react';
+import { ArrowUturnLeftIcon, MagnifyingGlassIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
 import type { ShapeId } from '../game/types';
 import { useGame } from '../contexts/GameContext';
+import { ObservatoryPlate, Refraction, type PlacementLight } from './ObservatoryArt';
+import { playPlacementTone } from './solveSound';
 import { SolveEffect } from './SolveEffect';
 import { Grid } from './grid/Grid';
 import type { BoardTool } from './grid/Grid';
@@ -16,7 +18,7 @@ const tools = {
   undo: { label: 'Undo', Icon: ArrowUturnLeftIcon },
 };
 
-export function DeductionWorkspace() {
+export function DeductionWorkspace({ prompt, review, onReview }: { prompt?: string; review?: ReactNode; onReview?: () => void }) {
   const {
     puzzle, puzzleSolved, mode, levelNumber, handleCellClick, handleShapeSelect, handleUndo,
     clueOrder, setClueOrder, pinnedClues, togglePin, pencilMarks, togglePencilMark, toolOrder, setToolOrder,
@@ -25,7 +27,7 @@ export function DeductionWorkspace() {
   const [active, setActive] = useState<number | null>(null);
   const [inspected, setInspected] = useState<[number, number] | null>(null);
   const [tool, setTool] = useState<BoardTool>('place');
-  const [arrangeTools, setArrangeTools] = useState(false);
+  const [light, setLight] = useState<PlacementLight | null>(null);
   const [feedback, setFeedback] = useState<{ board: typeof puzzle; text: string } | null>(null);
   if (!puzzle) return null;
   const grid = puzzle.currentBoard;
@@ -36,8 +38,11 @@ export function DeductionWorkspace() {
     if (!puzzle || grid[row][col].shape === shape) return;
     const before = puzzle.currentConstraintStatuses;
     handleShapeSelect(row, col, shape);
-    if (puzzle.isPuzzleSolved()) setCelebrating(puzzle);
+    const solved = puzzle.isPuzzleSolved();
+    if (solved) setCelebrating(puzzle);
     const newlyMet = clues.filter((_, i) => before[i] !== 'satisfied' && puzzle.currentConstraintStatuses[i] === 'satisfied');
+    if (!solved) playPlacementTone(shape, newlyMet.length > 0);
+    setLight({ row, col, shape, scopes: newlyMet });
     const names = newlyMet.slice(0, 2).map(clue => {
       const { scope, rule } = clueText(clue);
       return scope + ' · ' + rule.toLowerCase();
@@ -47,11 +52,11 @@ export function DeductionWorkspace() {
 
   return <div className="ded-workspace">
     <section className="ded-chamber" aria-label="Quantum board">
-      <header className="ded-panel-head"><h2>Quantum board</h2><span className="ded-dimensions">{grid[0].length} × {grid.length}</span></header>
-      <div className="ded-board-stage"><Grid grid={grid} onCellClick={handleCellClick} onShapeSelect={placeShape}
+      <div className="ded-board-stage"><ObservatoryPlate /><Grid grid={grid} onCellClick={handleCellClick} onShapeSelect={placeShape}
         pinnedScopes={pinnedClues.map(i => clues[i]).filter(Boolean)} activeScope={active === null ? undefined : clues[active]}
         tool={tool} inspected={inspected} onInspect={(row, col) => { setInspected([row, col]); setActive(null); }}
         marks={pencilMarks} toggleMark={togglePencilMark} solved={puzzleSolved} />
+        {light && !puzzleSolved && <Refraction light={light} />}
         {puzzleSolved && celebrating === puzzle && <SolveEffect signature={mode === 'campaign' && levelNumber === 10002} onComplete={() => setCelebrating(null)} />}
       </div>
       <div className="ded-toolbox">
@@ -62,20 +67,18 @@ export function DeductionWorkspace() {
               disabled={puzzleSolved || (id === 'undo' && !puzzle.getCanUndo())}
               onClick={() => {
                 setFeedback(null);
-                if (id === 'undo') handleUndo();
+                if (id === 'undo') { handleUndo(); setLight(null); }
                 else { setTool(tool === id ? 'place' : id); setInspected(null); setActive(null); }
               }}><Icon />{label}</button>;
           })}
-          <button className="ded-tool-arrange" aria-label="Arrange tools" aria-pressed={arrangeTools}
-            onClick={() => setArrangeTools(!arrangeTools)}><AdjustmentsHorizontalIcon /></button>
         </div>
-        {arrangeTools && <div className="ded-tool-editor"><div className="ded-panel-head"><h3>Tool order</h3>
-          <button className="ded-text-button" onClick={() => setArrangeTools(false)}>Done</button></div>
-          <ArrangeList name="Tool order" order={toolOrder} setOrder={setToolOrder} label={id => tools[id].label} /></div>}
-        <p className="ded-instruction" aria-live="polite">{puzzleSolved ? 'All clues satisfied.' : feedback?.board === puzzle ? feedback.text : hint}</p>
+        <p className="ded-sr" aria-live="polite">{puzzleSolved ? 'All clues satisfied.' : feedback?.board === puzzle ? feedback.text : hint}</p>
       </div>
     </section>
-    <ClueDrawer clues={clues} states={puzzle.currentConstraintStatuses} grid={grid} order={clueOrder} setOrder={setClueOrder}
-      pinned={pinnedClues} onPin={togglePin} active={active} setActive={setActive} inspected={inspected} clearInspect={() => setInspected(null)} />
+    {review ? <section className="score-result" aria-label="Experiment result">{review}</section> :
+    <ClueDrawer introduction={prompt} message={feedback?.board === puzzle && !puzzleSolved ? feedback.text : undefined}
+      toolsEditor={<><h3>Tool order</h3><ArrangeList name="Tool order" order={toolOrder} setOrder={setToolOrder} label={id => tools[id].label} /></>}
+      resultButton={puzzleSolved && !review ? <button className="review-button" onClick={onReview}>View result →</button> : null} clues={clues} states={puzzle.currentConstraintStatuses} grid={grid} order={clueOrder} setOrder={setClueOrder}
+      pinned={pinnedClues} onPin={togglePin} active={active} setActive={setActive} inspected={inspected} clearInspect={() => setInspected(null)} />}
   </div>;
 }

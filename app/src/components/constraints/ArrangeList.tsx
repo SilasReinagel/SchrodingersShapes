@@ -33,9 +33,10 @@ export function ArrangeList<T extends string | number>({ name, order, setOrder, 
     const { item } = dragRef.current;
     const list = group.current;
     if (!list) return;
-    const bounds = list.getBoundingClientRect();
-    if (event.clientY < bounds.top + 25) list.scrollBy(0, -12);
-    if (event.clientY > bounds.bottom - 25) list.scrollBy(0, 12);
+    const scroller = list.closest('.journal-pages') ?? list;
+    const bounds = scroller.getBoundingClientRect();
+    if (event.clientY < bounds.top + 25) scroller.scrollBy(0, -12);
+    if (event.clientY > bounds.bottom - 25) scroller.scrollBy(0, 12);
     const hovered = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-arrange-index]');
     if (!hovered || !list.contains(hovered)) return;
     const index = Number(hovered.dataset.arrangeIndex);

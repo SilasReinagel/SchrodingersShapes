@@ -6,7 +6,6 @@ import { CatShape, CircleShape, SquareShape, TriangleShape } from '../game/types
 export function HowToPlay() {
   return (
     <main id="main-content" className="lab-width lab-manual">
-      <Link className="lab-back" to="/">← Back to the lab</Link>
       <h1>How to play</h1>
       <p className="manual-lead">Make every clue true. Some cats may already be exactly where they belong.</p>
       <ol className="manual-steps">

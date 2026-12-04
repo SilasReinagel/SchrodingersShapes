@@ -24,6 +24,8 @@ export function ResultCard({ title, challengeId, onNext, onDismiss, signature }:
   const [message, setMessage] = useState('');
   const [manualLink, setManualLink] = useState('');
   const [preview, setPreview] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [imageUrl, setImageUrl] = useState('');
   useEffect(() => {
@@ -85,7 +87,7 @@ export function ResultCard({ title, challengeId, onNext, onDismiss, signature }:
     <div className="result-header">
       <div className="result-plate" aria-hidden="true"><i/><b/><em/></div>
       <div>
-        <h2 id="experiment-result" tabIndex={-1}>{lesson?.discovery ?? 'Experiment solved'}</h2>
+        <h2 id="experiment-result" tabIndex={-1} ref={heading}>{lesson?.discovery ?? 'Experiment solved'}</h2>
         <p>{lesson?.recap ?? (isDaily ? `Every clue in “${title}” checks out.` : 'Every clue checks out.')}</p>
       </div>
     </div>
@@ -103,10 +105,12 @@ export function ResultCard({ title, challengeId, onNext, onDismiss, signature }:
     {lesson && <Link className="result-notebook" to="/notebook">See this discovery in your notebook →</Link>}
     <div className="result-actions">
       <button type="button" className="result-next" onClick={onNext}>{challengeId ? 'Return to campaign' : 'Next experiment'} →</button>
-      <button type="button" onClick={share}>Challenge a friend</button>
-      <button type="button" className="result-copy" onClick={() => void copy(getLink())}>Copy link</button>
       {onDismiss && <button type="button" className="result-copy" onClick={onDismiss}>View board</button>}
     </div>
+    <details className="result-sharing"><summary>Share this puzzle</summary><div className="result-actions">
+      <button type="button" onClick={share}>Challenge a friend</button>
+      <button type="button" className="result-copy" onClick={() => void copy(getLink())}>Copy link</button>
+    </div></details>
     <span role="status" className="result-status">{message}</span>
     <details className="result-postcard" onToggle={event => setPreview(event.currentTarget.open)}>
       <summary>Result postcard</summary>

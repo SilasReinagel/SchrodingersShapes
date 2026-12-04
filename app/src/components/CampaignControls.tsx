@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { AdjustmentsHorizontalIcon } from '@heroicons/react/24/outline';
+import { useEffect, useRef, useState } from 'react';
+import { EllipsisHorizontalCircleIcon } from '@heroicons/react/24/outline';
+import { SoundButton } from './LabHeader';
 import { useGame } from '../contexts/GameContext';
 import { encodeLevelNumber, formatLevelNumber } from '../game/LevelNumber';
 import type { Difficulty } from '../game/types';
@@ -10,10 +11,27 @@ export function CampaignControls() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [open, setOpen] = useState(false);
 
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: PointerEvent) {
+      if (event.target instanceof Node && !panel.current?.contains(event.target)) setOpen(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') { setOpen(false); panel.current?.querySelector('button')?.focus(); }
+    }
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
   return (
-    <div className="campaign-settings">
+    <div className="campaign-settings" ref={panel}>
       <button className="lab-quiet-button" aria-expanded={open} aria-controls="puzzle-settings" onClick={() => { setOpen(!open); setInput(String(seed)); setConfirmReset(false); }}>
-        <AdjustmentsHorizontalIcon aria-hidden="true" /><span>Puzzle options</span>
+        <EllipsisHorizontalCircleIcon aria-hidden="true" /><span>Puzzle options</span>
       </button>
       {open && <div id="puzzle-settings" className="campaign-popover">
         {mode === 'campaign' && <>
@@ -26,6 +44,7 @@ export function CampaignControls() {
           </form>
           <div className="campaign-nav"><button onClick={() => { handlePreviousLevel(); setOpen(false); }}>← Previous</button><span>{formatLevelNumber(levelNumber)}</span><button onClick={() => { handleNextLevel(); setOpen(false); }}>Next →</button></div>
         </>}
+        <div className="score-audio"><span>Game sound</span><SoundButton /></div>
         {confirmReset ? <div className="reset-confirm"><p>Clear this board and its notes?</p><button onClick={() => { handleResetLevel(); setOpen(false); setConfirmReset(false); }}>Restart</button><button onClick={() => setConfirmReset(false)}>Keep playing</button></div> : <button className="restart-button" onClick={() => setConfirmReset(true)}>Restart this puzzle</button>}
       </div>}
     </div>

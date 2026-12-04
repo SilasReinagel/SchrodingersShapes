@@ -6,7 +6,6 @@ import { MainMenu } from './pages/MainMenu';
 import { HowToPlay } from './pages/HowToPlay';
 import { Notebook } from './pages/Notebook';
 import { LabHeader } from './components/LabHeader';
-import { VersionTag } from './components/VersionTag';
 import { usePreloadAssets } from './hooks/usePreloadAssets';
 import { useProfilerToggle } from './hooks/useProfilerToggle';
 import { PerformanceProfiler } from './components/PerformanceProfiler';
@@ -28,7 +27,7 @@ function AppContent() {
   return (
     <>
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <LabHeader />
+      {pathname !== '/' && pathname !== '/game' && !pathname.startsWith('/challenge/') && <LabHeader />}
       <Suspense fallback={<main id="main-content" className="lab-width lab-loading" role="status">Opening the lab…</main>}>
         <Routes>
           <Route path="/" element={<MainMenu />} />
@@ -41,7 +40,6 @@ function AppContent() {
         </Routes>
       </Suspense>
       {profilerEnabled && <PerformanceProfiler enabled />}
-      <VersionTag />
     </>
   );
 }

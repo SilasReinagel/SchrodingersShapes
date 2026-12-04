@@ -22,8 +22,13 @@ void main() {
   float split = smoothstep(0.30,0.69,t);
   float circle = exp(-130.0*abs(length(p-vec2(-.10*split,.01))-.054));
   float square = exp(-130.0*abs(boxSDF(p-vec2(.10*split,.01),vec2(.049))));
-  float warm = horizontal + signature * split * square;
-  float cool = vertical + signature * split * circle;
+  float angle = atan(p.y, p.x + .00001);
+  float sweep = 1.0 - pow(1.0 - t, 3.0);
+  float corona = exp(-95.0*abs(distanceFromCenter - .58*sweep)) * (.55 + .45*cos(18.0*angle + 8.0*t));
+  float spokes = pow(.5 + .5*cos(12.0*angle + .7), 32.0) * exp(-12.0*abs(distanceFromCenter - .48*sweep));
+  float prism = exp(-125.0*abs(distanceFromCenter*(1.0 + .16*cos(6.0*angle + 1.7*t)) - .38*sweep));
+  float warm = .68*corona + .32*spokes + horizontal + signature * split * square;
+  float cool = .65*prism + .22*spokes + vertical + signature * split * circle;
   float white = .65 * ring + .12 * exp(-10.0 * distanceFromCenter);
   vec3 rgb = (vec3(1.,.72,.36)*warm + vec3(.44,.99,.93)*cool + vec3(.94,.98,1.)*white) / max(.001,warm+cool+white);
   float alpha = min(.93, warm + cool + white) * fade;

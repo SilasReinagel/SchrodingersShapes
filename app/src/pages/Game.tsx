@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ClockIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import { ClockIcon, ChevronLeftIcon } from '@heroicons/react/24/outline';
+import type { CurrentPuzzle } from '../game/CurrentPuzzle';
 import { useGame, useGameTimer } from '../contexts/GameContext';
 import { CampaignControls } from '../components/CampaignControls';
 import { DeductionWorkspace } from '../components/DeductionWorkspace';
 import { ResultCard } from '../components/ResultCard';
-import { InstallGuide } from '../components/InstallGuide';
 import { getLesson } from '../game/campaign';
 import { resolveChallenge } from '../game/daily';
 import { recordChallengeOpen, recordSolve } from '../game/labEvents';
@@ -19,11 +19,10 @@ export function Game() {
   const { id } = useParams<{id: string}>();
   const location = useLocation();
   const navigate = useNavigate();
-  const resultRef = useRef<HTMLElement>(null);
-  const [hiddenResult, setHiddenResult] = useState<string | null>(null);
+  const [hiddenResult, setHiddenResult] = useState<CurrentPuzzle | null>(null);
   const challenge = useMemo(() => id ? resolveChallenge(id) : null, [id]);
   const {
-    puzzle, puzzleSolved, mode, challengeId, levelNumber, difficulty, seed, moveCount, isLoaded, loadError, retryLoad,
+    puzzle, puzzleSolved, mode, challengeId, levelNumber, difficulty, seed, isLoaded, loadError, retryLoad,
     openCampaign, openChallenge, setGameVisible, handleNextLevel,
   } = useGame();
 
@@ -56,31 +55,17 @@ export function Game() {
   const title = challenge?.title ?? lesson?.title ?? 'Experiment ' + (seed + 1);
   const signature = !id && levelNumber === 10002;
   const label = isDaily ? 'Daily Experiment' : id ? 'Friend challenge' : lesson ? 'Guided experiment ' + (seed + 1) + ' of 3' : 'Campaign · Difficulty ' + difficulty.slice(-1);
-  const revealResult = () => {
-    setHiddenResult(null);
-    requestAnimationFrame(() => { resultRef.current?.focus({ preventScroll: true }); resultRef.current?.scrollIntoView({ block: 'nearest' }); });
-  };
-
-  return (
-    <main id="main-content" className="lab-play lab-width">
-      <header className="experiment-header">
-        <div><p className="experiment-kind">{label}</p><h1>{title}</h1></div>
-        <div className="experiment-controls">
-          <ExperimentClock />
-          <CampaignControls key={activeId} />
-        </div>
-      </header>
-      {lesson && <p className="experiment-prompt">{lesson.prompt}</p>}
-      {puzzleSolved && <button type="button" className="lab-solved-jump" onClick={revealResult}><CheckCircleIcon aria-hidden="true" /> Solved · View result ↓</button>}
-      <DeductionWorkspace key={activeId} />
-      {puzzleSolved && <section className="lab-result" tabIndex={-1} ref={resultRef} aria-label="Experiment result">
-        {hiddenResult !== activeId && <ResultCard title={title} signature={signature} challengeId={id} onDismiss={() => setHiddenResult(activeId)} onNext={() => {
+  return <main id="main-content" className="observatory">
+    <header className="score-header">
+      <Link to="/" className="score-back" aria-label="Return to title screen"><ChevronLeftIcon /></Link>
+      <div className="score-title"><small>{label}</small><h1>{title}</h1></div>
+      <ExperimentClock /><CampaignControls key={activeId} />
+    </header>
+    <DeductionWorkspace key={activeId} prompt={lesson?.prompt}
+      review={puzzleSolved && hiddenResult !== puzzle ? <ResultCard title={title} signature={signature} challengeId={id}
+        onDismiss={() => setHiddenResult(puzzle)} onNext={() => {
           if (id) navigate('/game'); else handleNextLevel();
-          window.scrollTo(0, 0);
-        }} />}
-        <InstallGuide />
-      </section>}
-      <footer className="experiment-foot"><Link to="/tutorial">How to play</Link><span>{moveCount} {moveCount === 1 ? 'move' : 'moves'}</span></footer>
-    </main>
-  );
+        }} /> : null}
+      onReview={() => setHiddenResult(null)} />
+  </main>;
 }

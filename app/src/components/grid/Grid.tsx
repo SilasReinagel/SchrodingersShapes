@@ -38,10 +38,8 @@ export function Grid({
 
   function openCell(row: number, col: number) {
     if (solved) return;
-    if (tool === 'inspect' || grid[row][col].locked) {
-      onInspect?.(row, col);
-      return;
-    }
+    if (tool === 'inspect' || grid[row][col].locked) onInspect?.(row, col);
+    if (grid[row][col].locked) { setPicker(null); return; }
     if (tool === 'place' && grid[row][col].shape === CatShape) onCellClick(row, col);
     setPicker([row, col]);
   }
@@ -58,9 +56,8 @@ export function Grid({
   }
 
   return (
-    <div className="ded-grid-wrap">
-      <div className="ded-grid" ref={gridRef} role="group" aria-label="Puzzle board"
-        style={{ '--cols': width, '--rows': height } as CSSProperties}>
+    <div className="ded-grid-wrap" style={{ '--cols': width, '--rows': height } as CSSProperties}>
+      <div className="ded-grid" ref={gridRef} role="group" aria-label="Puzzle board">
         <span />
         {Array.from({ length: width }, (_, col) => <span aria-hidden="true" className="ded-axis" key={col}>{col + 1}</span>)}
         {Array.from({ length: height }, (_, visualRow) => (
@@ -74,14 +71,16 @@ export function Grid({
               const pinCount = pinnedScopes.filter(clue => inClueScope(clue, row, col)).length;
               const active = activeScope && inClueScope(activeScope, row, col);
               const selected = inspected?.[0] === row && inspected[1] === col;
+              const choosing = picker?.[0] === row && picker[1] === col;
               const location = cellName(visualRow, visualCol);
               const label = [location, ShapeNames[cell.shape], cell.locked ? 'fixed' : '', notes.length ? 'notes ' + notes.map(x => ShapeNames[x]).join(', ') : ''].filter(Boolean).join(', ');
               return (
                 <button key={col + '-' + row} type="button" className="ded-cell" aria-label={label}
-                  data-spot={visualRow + '-' + visualCol} data-pin-count={pinCount} data-active={active || undefined}
-                  data-selected={selected || undefined} data-fixed={cell.locked || undefined}
+                  id={'cell-' + row + '-' + col} data-shape={cell.shape} data-spot={visualRow + '-' + visualCol} data-pin-count={pinCount} data-active={active || undefined}
+                  data-selected={selected || choosing || undefined} data-fixed={cell.locked || undefined}
                   onKeyDown={event => moveFocus(event, visualRow, visualCol)} onClick={() => openCell(row, col)}>
                   <span className="ded-face" aria-hidden="true" key={cell.shape}><Shape type={cell.shape} isLocked={cell.locked} /></span>
+                  {choosing && <span className="selection-lens" aria-hidden="true"><i /><i /><i /></span>}
                   {cell.locked && <LockClosedIcon className="ded-lock" aria-hidden="true" />}
                   {notes.length > 0 && <span className="ded-marks" aria-hidden="true">{notes.map(shape => <b key={shape} data-shape={shape}>{noteSymbols[shape]}</b>)}</span>}
                 </button>
@@ -98,7 +97,7 @@ export function Grid({
         onClose={() => setPicker(null)} onSelect={shape => {
           if (tool === 'notes') toggleMark?.(...picker, shape);
           else { onShapeSelect(...picker, shape); setPicker(null); }
-        }} />}
+        }} key={picker.join('-')} />}
     </div>
   );
 }
