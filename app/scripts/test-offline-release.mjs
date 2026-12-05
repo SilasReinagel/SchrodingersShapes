@@ -9,6 +9,10 @@ import { runInNewContext } from 'node:vm'
 const dist = process.argv[2] ?? fileURLToPath(new URL('../dist/', import.meta.url))
 const origin = 'https://shapes.example'
 const worker = await readFile(resolve(dist, 'sw.js'), 'utf8')
+const release = JSON.parse(await readFile(resolve(dist, 'release.json'), 'utf8'))
+assert.match(release.version, /^[a-f0-9]{20}$/)
+assert.equal(release.worker, '/sw-' + release.version + '.js')
+assert.equal(await readFile(resolve(dist, release.worker.slice(1)), 'utf8'), worker)
 const handlers = {}
 const storage = new Map()
 let windows = [{ id: 'current' }]
@@ -79,6 +83,7 @@ corruptPath = undefined
 await lifetime('install')
 assert.equal(activated, false)
 const saved = storage.get(releaseName)
+assert(!saved.has('/release.json'), 'Update discovery must use the network, not an old release cache')
 online = false
 const shell = saved.get('/index.html')
 assert(shell)

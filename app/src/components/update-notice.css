@@ -1,0 +1,31 @@
+.update-notice {
+  position: fixed;
+  z-index: 1000;
+  inset: auto max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) auto;
+  width: min(360px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid #a49064;
+  border-radius: 12px;
+  background: #142431;
+  box-shadow: 0 6px 28px #0008;
+  color: #f6edda;
+  font: 500 14px/1.45 'Nunito', system-ui, sans-serif;
+}
+.update-notice strong { font-weight: 800; }
+.update-notice p { margin: 5px 0 12px; }
+.update-notice__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.update-notice button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #a49064;
+  border-radius: 8px;
+  color: inherit;
+  background: #263b48;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.update-notice button:focus-visible { outline: 2px solid #93eaff; outline-offset: 3px; }
+.update-notice button:disabled { cursor: wait; opacity: .65; }
+.update-notice--compact { width: auto; padding: 0; }
+.update-notice--compact button { border: 0; }

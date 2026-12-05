@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
-import { applyPwaUpdate, promptInstall, pwaSnapshot, subscribePwa } from '../pwa'
+import { promptInstall, pwaSnapshot, subscribePwa } from '../pwa'
 import './install-guide.css'
 
 function isAppleMobile() {
@@ -10,14 +10,14 @@ function isAppleMobile() {
 const dismissalKey = 'shapes.install-hint.dismissed'
 
 export function InstallGuide({ force = false }: { force?: boolean }) {
-  const { installed, canInstall, offlineReady, update } = useSyncExternalStore(subscribePwa, pwaSnapshot)
+  const { installed, canInstall, offlineReady } = useSyncExternalStore(subscribePwa, pwaSnapshot)
   const [dismissed, setDismissed] = useState(() => {
     try { return localStorage.getItem(dismissalKey) === 'yes' } catch { return false }
   })
   const apple = isAppleMobile()
   const showGuide = !installed && (force || (!dismissed && (apple || canInstall)))
   const showOfflineStatus = force && installed && 'serviceWorker' in navigator && import.meta.env.PROD
-  if (!showGuide && !showOfflineStatus && update === 'none') return null
+  if (!showGuide && !showOfflineStatus) return null
 
   function dismiss() {
     try { localStorage.setItem(dismissalKey, 'yes') } catch { /* Dismiss for this session. */ }
@@ -39,11 +39,5 @@ export function InstallGuide({ force = false }: { force?: boolean }) {
         {!force && <button type="button" onClick={dismiss}>Dismiss tip</button>}
       </div>
     </details>}
-    {update !== 'none' && <div className="install-guide__update" role="status">
-      {update === 'other-windows' && <p>Close other Shapes tabs, then try again.</p>}
-      <button type="button" disabled={update === 'applying'} onClick={applyPwaUpdate}>
-        {update === 'applying' ? 'Updating…' : 'Restart with game update'}
-      </button>
-    </div>}
   </div>
 }

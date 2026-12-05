@@ -22,7 +22,9 @@ The campaign opens at `/game`. A first visit begins three authored lessons. The 
 
 The Daily Experiment follows UTC. Sharing a campaign puzzle embeds its initial board and clues in a versioned link. Daily links have a permanent dated ID. The result card can share a link, compare a friend’s result after solving, and export a spoiler-free postcard.
 
-On iPhone, open the deployed site in Safari and use Share → Add to Home Screen. The install guide reports when offline play is ready. Puzzles can then resume offline. The app offers a new release between games and retains existing runs.
+On iPhone, open the deployed site in Safari and use Share → Add to Home Screen. The install guide reports when offline play is ready. Puzzles can then resume offline.
+
+The app checks for updates on launch, when returning to the foreground, on reconnect, and every five minutes while visible and online. An update notice is available on every screen. Choose **Update and restart** to install it, or **Later** to keep the current release, including after closing and reopening the app. A compact **Update available** button keeps that choice accessible. Close other Shapes windows before applying an update. Each release uses an immutable worker URL, so checking for updates does not install a deferred release. Existing installations using `/sw.js` receive this update flow through their previous update mechanism once.
 
 ## Rendering and deployment
 

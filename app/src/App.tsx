@@ -9,6 +9,7 @@ import { LabHeader } from './components/LabHeader';
 import { usePreloadAssets } from './hooks/usePreloadAssets';
 import { useProfilerToggle } from './hooks/useProfilerToggle';
 import { PerformanceProfiler } from './components/PerformanceProfiler';
+import { UpdateNotice } from './components/UpdateNotice';
 
 const Designer = lazy(() => import('./pages/Designer').then(module => ({ default: module.Designer })));
 
@@ -40,6 +41,7 @@ function AppContent() {
         </Routes>
       </Suspense>
       {profilerEnabled && <PerformanceProfiler enabled />}
+      <UpdateNotice />
     </>
   );
 }

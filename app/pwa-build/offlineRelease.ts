@@ -22,7 +22,7 @@ export function offlineRelease(): Plugin {
     configResolved(resolved) { config = resolved },
     async writeBundle(output) {
       const root = resolve(config.root, output.dir ?? config.build.outDir)
-      const files = (await filesIn(root)).filter(file => !file.endsWith('.map') && file !== 'sw.js')
+      const files = (await filesIn(root)).filter(file => !file.endsWith('.map') && !/^sw(?:-[a-f0-9]+)?\.js$/.test(file) && file !== 'release.json')
       const generated = config.build.assetsDir + '/'
       const included = new Set(files.filter(file => file === 'index.html' || file.startsWith(generated)))
       const entries: [string, string][] = []
@@ -46,6 +46,12 @@ export function offlineRelease(): Plugin {
         .replace("'__RELEASE_CACHE__'", JSON.stringify('shapes-release-' + version))
         .replace('/*__RELEASE_FILES__*/ []', () => manifest)
       await writeFile(resolve(root, 'sw.js'), worker)
+      // Immutable worker URLs keep browser lifecycle checks from silently
+      // installing a release that the player chose to defer. sw.js upgrades
+      // existing installations to this consent-based update flow.
+      const workerPath = '/sw-' + version + '.js'
+      await writeFile(resolve(root, workerPath.slice(1)), worker)
+      await writeFile(resolve(root, 'release.json'), JSON.stringify({ version, worker: workerPath }))
     },
   }
 }
