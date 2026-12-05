@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { countSolutions } from './PuzzleSolver';
-import { GameBoard, ConstraintDefinition, CatShape, SquareShape, CircleShape, TriangleShape } from './types';
+import { GameBoard, ConstraintDefinition, CountConstraint, CatShape, SquareShape, CircleShape, TriangleShape } from './types';
 
 const createBlankBoard = (width: number, height: number): GameBoard =>
   Array.from({ length: height }, () =>
@@ -59,19 +59,20 @@ describe('countSolutions', () => {
   });
 
   it('cats satisfy count constraints via matching', () => {
-    // With cats counting as all shapes, [Cat, Tri, Ci, Tri] satisfies
-    // "exactly 1 square" because the Cat IS a square (matching=1).
+    // A cat plus one of each plain shape gives two of every concrete shape.
     const board = createBlankBoard(2, 2);
-    const constraints: ConstraintDefinition[] = [
+    const constraints: CountConstraint[] = [
       { type: 'global', rule: { shape: CatShape, count: 1, operator: 'exactly' } },
-      { type: 'global', rule: { shape: SquareShape, count: 1, operator: 'exactly' } },
-      { type: 'global', rule: { shape: CircleShape, count: 1, operator: 'exactly' } },
-      { type: 'global', rule: { shape: TriangleShape, count: 1, operator: 'exactly' } },
+      { type: 'global', rule: { shape: SquareShape, count: 2, operator: 'exactly' } },
+      { type: 'global', rule: { shape: CircleShape, count: 2, operator: 'exactly' } },
+      { type: 'global', rule: { shape: TriangleShape, count: 2, operator: 'exactly' } },
     ];
-    // 1 cat + exactly 1 of each concrete shape (matching, not committed).
-    // The cat satisfies one concrete count on its own.
     // Valid boards: any permutation of [Cat, Sq, Ci, Tr] = 4! = 24
     expect(countSolutions(board, constraints, 30)).toBe(24);
+
+    // Requiring just one of each shape leaves no room for the other three cells.
+    const impossible = constraints.map(c => ({ ...c, rule: { ...c.rule, count: 1 } }));
+    expect(countSolutions(board, impossible, 30)).toBe(0);
   });
 
   it('achieves unique solution with enough constraints', () => {

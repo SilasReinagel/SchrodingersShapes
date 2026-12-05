@@ -15,6 +15,12 @@ function content(def: PuzzleDefinition) {
 }
 
 describe('versioned campaign', () => {
+  it.each([20000, 30000, 40000, 50000])('generates a solvable opening with cat-inclusive counts at %s', level => {
+    const definition = getCampaignDefinition(level);
+    expect(new CurrentPuzzle(definition).isPuzzleSolved()).toBe(false);
+    expect(countSolutions(definition.initialBoard, definition.constraints, 1)).toBe(1);
+  });
+
   it.each(solutions.map((solution, index) => ({ level: 10000 + index, solution })))('teaches a unique, initially unsolved board at $level', ({ level, solution }) => {
     const definition = getCampaignDefinition(level);
     expect(countSolutions(definition.initialBoard, definition.constraints, 2)).toBe(1);

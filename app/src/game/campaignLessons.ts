@@ -1,6 +1,8 @@
 import { CatShape, CircleShape, SquareShape, TriangleShape, type ConstraintDefinition, type PuzzleDefinition, type ShapeId } from './types';
 
-export const CAMPAIGN_VERSION = 1;
+// Regenerate cached campaigns whose clues were created with cats excluded from counts.
+// Completed levels and player achievements are stored separately and remain intact.
+export const CAMPAIGN_VERSION = 2;
 
 function board(rows: (ShapeId | null)[][]) {
   return rows.map(row => row.map(shape => ({ shape: shape ?? CatShape, locked: shape !== null })));

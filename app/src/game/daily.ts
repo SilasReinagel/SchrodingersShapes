@@ -10,16 +10,17 @@ const operatorCode: Record<CountConstraint['rule']['operator'], OperatorCode> = 
   exactly: 'e', at_least: 'l', at_most: 'm', none: 'n',
 };
 
-// v1 permanent puzzle records. Each digit is a shape, with 4 added for locked cells.
+// v1 puzzle records, with exact counts corrected to include cats in superposition.
+// Each digit is a shape, with 4 added for locked cells.
 // Example clue: c0e21 = column 0, exactly one circle (shape 2).
 const dailyPlates = [
-  ['A single trace', '00-00_ge31.c0e01.r1e10.c1e20'],
-  ['Parallax', '006-000_r1e10.c0e20.c2e31.ge32.r0e01'],
-  ['Split spectrum', '600-000_c2e10.c1e20.r1e31.r0e21.c1e31.r0e31.c0e01'],
-  ['Double exposure', '070-050-000_c2e21.ge22.c1e20.c2e02.r0e11.ge12.r0e00.r2e02'],
-  ['The missing signal', '05-00-00_c0e21.r2e21.r1e01.r0e31.r2e30.c0e00.c1e11'],
-  ['Echo chamber', '070-000-005_c0e31.r0e10.c0e11.ge22.r2e11.c2e00.c1e01.c2e22.r2e01'],
-  ['Interference', '000-050_c1e31.r1e00.ge32.c0e01.r1e11.c2e20.c1e20'],
+  ['A single trace', '00-00_ge32.c0e01.r1e10.c1e20'],
+  ['Parallax', '006-000_r1e10.c0e20.c2e31.ge33.r0e01'],
+  ['Split spectrum', '600-000_c2e10.c1e20.r1e32.r0e21.c1e31.r0e31.c0e01'],
+  ['Double exposure', '070-050-000_c2e23.ge25.c1e20.c2e02.r0e11.ge15.r0e00.r2e02'],
+  ['The missing signal', '05-00-00_c0e21.r2e21.r1e01.r0e31.r2e30.c0e00.c1e12'],
+  ['Echo chamber', '070-000-005_c0e32.r0e10.c0e12.ge24.r2e12.c2e00.c1e01.c2e22.r2e01'],
+  ['Interference', '000-050_c1e31.r1e00.ge33.c0e01.r1e11.c2e20.c1e20'],
 ] as const;
 
 function readDefinition(record: string): PuzzleDefinition | null {

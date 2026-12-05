@@ -225,16 +225,11 @@ export class PuzzleGenerator {
     const totalCells = width * height;
 
     // Layer 1: Global counts — these are the broadest facts, always included.
-    // IMPORTANT: "exactly 0 of concrete shape" is invalid in any scope that
-    // contains cats, because the constraint checker treats cats as matching
-    // every concrete shape (quantum superposition). We must suppress these.
+    // Every concrete shape count includes cats in superposition.
     const globalCounts = new Map<ShapeId, number>();
-    const globalCatCount = this.countShapeInBoard(board, CatShape);
     for (const shape of this.ALL_SHAPES) {
       const count = this.countShapeInBoard(board, shape);
       globalCounts.set(shape, count);
-
-      if (shape !== CatShape && count === 0 && globalCatCount > 0) continue;
 
       facts.push({ type: 'global_count', shape, count });
     }
@@ -243,14 +238,12 @@ export class PuzzleGenerator {
     // A global count of 0 or totalCells makes every row/col count for that shape redundant
     const rowCounts = new Map<string, number>();
     for (let y = 0; y < height; y++) {
-      const rowCatCount = this.countShapeInRow(board, y, CatShape);
       for (const shape of this.ALL_SHAPES) {
         const count = this.countShapeInRow(board, y, shape);
         rowCounts.set(`${y}-${shape}`, count);
 
         const globalCount = globalCounts.get(shape)!;
         if (globalCount === 0 || globalCount === totalCells) continue;
-        if (shape !== CatShape && count === 0 && rowCatCount > 0) continue;
 
         facts.push({ type: 'row_count', shape, count, index: y });
       }
@@ -258,14 +251,12 @@ export class PuzzleGenerator {
 
     const colCounts = new Map<string, number>();
     for (let x = 0; x < width; x++) {
-      const colCatCount = this.countShapeInColumn(board, x, CatShape);
       for (const shape of this.ALL_SHAPES) {
         const count = this.countShapeInColumn(board, x, shape);
         colCounts.set(`${x}-${shape}`, count);
 
         const globalCount = globalCounts.get(shape)!;
         if (globalCount === 0 || globalCount === totalCells) continue;
-        if (shape !== CatShape && count === 0 && colCatCount > 0) continue;
 
         facts.push({ type: 'col_count', shape, count, index: x });
       }
@@ -673,7 +664,7 @@ export class PuzzleGenerator {
     let count = 0;
     for (const row of board) {
       for (const cell of row) {
-        if (cell.shape === shape) {
+        if (cell.shape === shape || cell.shape === CatShape) {
           count++;
         }
       }
@@ -687,7 +678,7 @@ export class PuzzleGenerator {
   private static countShapeInRow(board: GameBoard, rowIndex: number, shape: ShapeId): number {
     let count = 0;
     for (const cell of board[rowIndex]) {
-      if (cell.shape === shape) {
+      if (cell.shape === shape || cell.shape === CatShape) {
         count++;
       }
     }
@@ -700,7 +691,7 @@ export class PuzzleGenerator {
   private static countShapeInColumn(board: GameBoard, colIndex: number, shape: ShapeId): number {
     let count = 0;
     for (const row of board) {
-      if (row[colIndex].shape === shape) {
+      if (row[colIndex].shape === shape || row[colIndex].shape === CatShape) {
         count++;
       }
     }

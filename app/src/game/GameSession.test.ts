@@ -18,6 +18,26 @@ const opening = getCampaignDefinition(10000);
 const intersection = getCampaignDefinition(10002);
 
 describe('persistent play sessions', () => {
+  it('replaces campaigns cached under the old counting rules while retaining completed levels', () => {
+    const { game, entries } = setup();
+    game.generatePuzzleForLevel(10002);
+    game.handleShapeSelect(0, 1, SquareShape);
+    const currentKey = [...entries.keys()].find(key => key.startsWith('schrodingers_shapes_run_v1:campaign:'))!;
+    const oldKey = 'schrodingers_shapes_run_v1:campaign:1:10002';
+    expect(currentKey).not.toBe(oldKey);
+    const oldRun = entries.get(currentKey)!;
+    const profileKey = 'schrodingers_shapes_profile_v1';
+    const profile = JSON.parse(entries.get(profileKey)!);
+    profile.completedLevels = [10000, 10001];
+
+    const migrated = setup([[oldKey, oldRun], [profileKey, JSON.stringify(profile)]]).game;
+    migrated.openCampaign();
+    expect(migrated.state.levelNumber).toBe(10002);
+    expect(migrated.state.moveCount).toBe(0);
+    expect(migrated.state.puzzle?.currentBoard[0][1].shape).toBe(CatShape);
+    expect(migrated.state.completedLevels).toEqual([10000, 10001]);
+  });
+
   it('migrates existing progress without awarding lesson discoveries for historical wins', () => {
     const { game, create } = setup([['schrodingers_shapes_level', '20007'], ['schrodingers_shapes_completed', '[10000,10001,20006,20006]']]);
     game.openCampaign();

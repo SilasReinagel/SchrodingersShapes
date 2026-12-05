@@ -223,7 +223,35 @@ describe('constraintStatus', () => {
   });
 
   describe('getConstraintState - exactly operator', () => {
-    it('should be in_progress for "exactly 1 Triangle" when row contains only cats', () => {
+    it.each([SquareShape, CircleShape, TriangleShape] as const)('counts cats toward exact counts of shape %s in every scope', shape => {
+      for (const type of ['row', 'column', 'global'] as const) {
+        const grid: GameBoard = (type === 'column' ? [[shape], [CatShape]] as const : [[shape, CatShape]] as const)
+          .map(row => row.map(value => ({ shape: value, locked: false })));
+        for (const count of [0, 1, 2, 3]) {
+          const constraint: CountConstraint = { type, index: 0, rule: { shape, count, operator: 'exactly' } };
+          expect(getConstraintState(grid, constraint), `${type}: exactly ${count}`)
+            .toBe(count === 2 ? 'satisfied' : 'violated');
+        }
+      }
+    });
+
+    it('counts only cats for cat clues and counts every cell when no shape is specified', () => {
+      const grid: GameBoard = [[
+        { shape: CatShape, locked: false },
+        { shape: SquareShape, locked: false },
+        { shape: CircleShape, locked: false },
+        { shape: TriangleShape, locked: false },
+      ]];
+      for (const shape of [CatShape, undefined] as const) {
+        for (const count of [0, 1, 2, 3, 4, 5]) {
+          const constraint: CountConstraint = { type: 'global', rule: { shape, count, operator: 'exactly' } };
+          expect(getConstraintState(grid, constraint))
+            .toBe(count === (shape === CatShape ? 1 : 4) ? 'satisfied' : 'violated');
+        }
+      }
+    });
+
+    it('should violate "exactly 1 Triangle" when row contains two cats', () => {
       const grid: GameBoard = [
         [{ shape: CatShape, locked: false }, { shape: CatShape, locked: false }],
         [{ shape: SquareShape, locked: false }, { shape: CircleShape, locked: false }],
@@ -234,7 +262,7 @@ describe('constraintStatus', () => {
         rule: { shape: TriangleShape, count: 1, operator: 'exactly' },
       };
       const state = getConstraintState(grid, constraint);
-      expect(state).toBe('in_progress');
+      expect(state).toBe('violated');
     });
 
     it('should violate "exactly 0 Square" when row contains cats (cats ARE every shape)', () => {

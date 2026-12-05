@@ -127,14 +127,10 @@ const isPartiallyViolated = (
 /**
  * Partial-board violation check for "exactly N [shape]" count constraints.
  *
- * - For concrete shapes with count > 0: counts only exact-match assigned cells
- *   (Cat cells are NOT committed to any concrete shape).
- * - For concrete shapes with count === 0: any assigned cell that is the target
- *   shape OR CatShape triggers a violation (Cat is in superposition and matches
- *   every concrete shape for the "exactly 0" check).
- * - For CatShape: counts only assigned CatShape cells.
+ * Assigned cats count as every shape, just as they do on a completed board.
+ * Unassigned cells can still become any shape.
  *
- * Bounds check: if committed > count, or committed + remaining_unassigned < count,
+ * Bounds check: if matching > count, or matching + remaining_unassigned < count,
  * the constraint can never be satisfied regardless of future assignments.
  */
 const isCountViolatedPartial = (
@@ -144,7 +140,6 @@ const isCountViolatedPartial = (
   positions: ScopePositions
 ): boolean => {
   const { shape, count } = c.rule;
-  let committed = 0;
   let matching = 0;
   let unassignedInScope = 0;
 
@@ -156,18 +151,11 @@ const isCountViolatedPartial = (
 
     const cellShape = board[pos.y][pos.x].shape;
 
-    if (shape === CatShape) {
-      if (cellShape === CatShape) { committed++; matching++; }
-    } else if (count === 0) {
-      if (cellShape === shape || cellShape === CatShape) return true;
-    } else {
-      if (cellShape === shape) { committed++; matching++; }
-      else if (cellShape === CatShape) { matching++; }
-    }
+    if (shape === undefined || cellShape === shape || cellShape === CatShape) matching++;
   }
 
-  // Too many committed shapes — can never undo
-  if (committed > count) return true;
+  // Assigned cells already exceed the total, including cats.
+  if (matching > count) return true;
   // Not enough potential even if all remaining cells match
   if (matching + unassignedInScope < count) return true;
 

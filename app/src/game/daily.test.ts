@@ -6,9 +6,9 @@ import { getLesson } from './campaignLessons';
 import { canUsePalette } from './notebook';
 
 describe('published challenges', () => {
-  it('keeps old daily links tied to the same board and ordered clues', () => {
+  it('keeps dated daily links deterministic with cat-inclusive clue totals', () => {
     const daily = resolveChallenge('d1-2026-12-02')!;
-    expect(createChallengeId(daily.definition)).toBe('b1-00-60-00_c1e31.r0e31.r2e01.r1e11.r0e10.c1e00.c0e21');
+    expect(createChallengeId(daily.definition)).toBe('b1-00-60-00_c1e31.r0e31.r2e01.r1e11.r0e10.c1e00.c0e22');
     expect(getDailyId(new Date('2026-12-01T20:00:00-06:00'))).toBe(daily.id);
   });
 

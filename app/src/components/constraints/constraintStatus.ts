@@ -10,42 +10,14 @@ import {
 } from '../../game/types';
 
 /**
- * Count shapes in a region, with options for how to treat Cats
- * 
- * @param cells - Array of cells to count
- * @param shape - Target shape to count (undefined = count all)
- * @param countCatsAs - How to count cat cells:
- *   - 'match': Cat counts as matching any shape (for at_least, is)
- *   - 'exclude': Cat doesn't count (for exact counts)
- *   - 'only': Only count committed shapes (for violation detection)
+ * Cats count as every shape simultaneously. Cat clues count only cats;
+ * an unspecified shape counts every cell.
  */
 const countShapes = (
   cells: { shape: number }[], 
-  shape: number | undefined,
-  countCatsAs: 'match' | 'exclude' | 'only' = 'match'
-): { matching: number; cats: number; committed: number } => {
-  let matching = 0;
-  let cats = 0;
-  let committed = 0;
-
-  cells.forEach(cell => {
-    if (cell.shape === CatShape) {
-      cats++;
-      // When counting Cats specifically, Cat cells should match
-      if (shape === CatShape) {
-        matching++;
-        committed++;  // Cat cells are "committed" to being Cat when that's what we're counting
-      } else if (countCatsAs === 'match' && shape !== undefined) {
-        // For non-Cat shapes, Cat cells count as potential matches
-        matching++;
-      }
-    } else if (shape === undefined || cell.shape === shape) {
-      matching++;
-      committed++;
-    }
-  });
-
-  return { matching, cats, committed };
+  shape: number | undefined
+): number => {
+  return cells.filter(cell => shape === undefined || cell.shape === shape || cell.shape === CatShape).length;
 };
 
 /**
@@ -92,31 +64,11 @@ const checkCountConstraintState = (
   }
   
   const cells = getCellsInScope(grid, constraint);
-  const { matching, cats, committed } = countShapes(cells, rule.shape, 'match');
+  const matching = countShapes(cells, rule.shape);
   
   switch (rule.operator) {
-    case 'exactly': {
-      // "Exactly 0" is semantically "none" — cats in superposition ARE every shape
-      if (rule.count === 0) {
-        if (matching > 0) return 'violated';
-        return 'satisfied';
-      }
-      
-      // Satisfied: committed shapes alone match, OR total matching (committed + cats) matches
-      if (committed === rule.count || matching === rule.count) {
-        return 'satisfied';
-      }
-      // Violated: already have too many committed shapes
-      if (committed > rule.count) {
-        return 'violated';
-      }
-      // Violated: not enough potential shapes even if all cats become target
-      if (committed + cats < rule.count) {
-        return 'violated';
-      }
-      // In progress: could still reach target if cats become this shape
-      return 'in_progress';
-    }
+    case 'exactly':
+      return matching === rule.count ? 'satisfied' : 'violated';
     
     case 'at_least': {
       // Satisfied: have enough
