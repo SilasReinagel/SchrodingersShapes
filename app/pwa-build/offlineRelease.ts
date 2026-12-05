@@ -46,9 +46,8 @@ export function offlineRelease(): Plugin {
         .replace("'__RELEASE_CACHE__'", JSON.stringify('shapes-release-' + version))
         .replace('/*__RELEASE_FILES__*/ []', () => manifest)
       await writeFile(resolve(root, 'sw.js'), worker)
-      // Immutable worker URLs keep browser lifecycle checks from silently
-      // installing a release that the player chose to defer. sw.js upgrades
-      // existing installations to this consent-based update flow.
+      // The release manifest identifies the exact worker to install. sw.js
+      // also upgrades installations using the original unversioned URL.
       const workerPath = '/sw-' + version + '.js'
       await writeFile(resolve(root, workerPath.slice(1)), worker)
       await writeFile(resolve(root, 'release.json'), JSON.stringify({ version, worker: workerPath }))

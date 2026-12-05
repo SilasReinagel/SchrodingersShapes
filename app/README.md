@@ -24,7 +24,7 @@ The Daily Experiment follows UTC. Sharing a campaign puzzle embeds its initial b
 
 On iPhone, open the deployed site in Safari and use Share → Add to Home Screen. The install guide reports when offline play is ready. Puzzles can then resume offline.
 
-The app checks for updates on launch, when returning to the foreground, on reconnect, and every five minutes while visible and online. An update notice is available on every screen. Choose **Update and restart** to install it, or **Later** to keep the current release, including after closing and reopening the app. A compact **Update available** button keeps that choice accessible. Close other Shapes windows before applying an update. Each release uses an immutable worker URL, so checking for updates does not install a deferred release. Existing installations using `/sw.js` receive this update flow through their previous update mechanism once.
+The app checks for updates on launch, when returning to the foreground, on reconnect, and every five minutes while visible and online. A detected update downloads automatically. Once the complete release passes integrity checks, every open Shapes window restarts at its current URL. There is no dismiss or skip control. Failed downloads leave the current release running and retry automatically. Saved puzzle moves survive the restart. Existing installations must receive this release through their previous update mechanism once.
 
 ## Rendering and deployment
 

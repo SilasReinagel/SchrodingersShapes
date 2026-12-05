@@ -18,7 +18,7 @@ const server = createServer(async (request, response) => {
   if (!serverAvailable) { response.destroy(); return }
   const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname)
   try {
-    const file = extname(path) ? path.slice(1) : 'index.html'
+    const file = path.startsWith('/challenge/') || !extname(path) ? 'index.html' : path.slice(1)
     response.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream')
     response.setHeader('Cache-Control', 'no-store')
     response.end(await readFile(resolve(root, file)))
@@ -33,38 +33,39 @@ try {
   const context = await browser.newContext(devices['iPhone 13'])
   let page = await context.newPage()
   const active = () => page.evaluate(() => new URL(navigator.serviceWorker.controller.scriptURL).pathname)
-  await page.goto(origin + '/game')
+  const challenge = '/challenge/b1-00_p00i1.p00n0.p10i2.p10n0'
+  await page.goto(origin + challenge)
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   assert.equal(await active(), first.worker)
-  root = after
-  // Reconnection triggers discovery even if the app was already open.
-  await context.setOffline(true)
-  await context.setOffline(false)
-  await page.getByRole('button', { name: 'Update and restart', exact: true }).waitFor()
-  await page.screenshot({ path: '/private/tmp/shapes-update-prompt.png' })
-  await page.getByRole('button', { name: 'Later', exact: true }).click()
-  await page.getByRole('button', { name: 'Update available', exact: true }).waitFor()
-  assert.equal(await active(), first.worker)
-  assert.equal(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting), false)
-  await page.close()
-  page = await context.newPage()
-  await page.goto(origin + '/game')
-  await page.getByRole('button', { name: 'Update available', exact: true }).waitFor()
-  assert.equal(await active(), first.worker, 'Later must survive closing every app window')
-  await page.getByRole('button', { name: 'Update available', exact: true }).click()
+  // Save one move without solving the puzzle, then keep a second window open.
+  await page.getByRole('group', { name: 'Puzzle board' }).getByRole('button').first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Square', exact: true }).click()
+  const savedRuns = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage)
+    .filter(key => key.startsWith('schrodingers_shapes_run_')).map(key => [key, localStorage.getItem(key)])))
+  assert(Object.values(savedRuns).some(raw => JSON.parse(raw).moves.length === 1))
   const other = await context.newPage()
   await other.goto(origin + '/notebook')
-  await page.getByRole('button', { name: 'Update and restart', exact: true }).click()
-  await page.getByText('Close other Shapes tabs or windows, then try again.').waitFor()
-  assert.equal(await active(), first.worker)
-  await other.close()
+  await other.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  root = after
+  // Reconnection triggers an automatic install with no player interaction.
   await Promise.all([
     page.waitForEvent('load'),
-    page.getByRole('button', { name: 'Try update again', exact: true }).click(),
+    other.waitForEvent('load'),
+    (async () => { await context.setOffline(true); await context.setOffline(false) })(),
   ])
-  await page.waitForFunction(worker => navigator.serviceWorker.controller?.scriptURL.endsWith(worker), second.worker)
+  for (const window of [page, other]) {
+    await window.waitForFunction(worker => navigator.serviceWorker.controller?.scriptURL.endsWith(worker), second.worker)
+    assert.equal(await window.getByRole('button', { name: /Later|Skip|Update and restart|Update available/ }).count(), 0)
+  }
+  assert.equal(new URL(page.url()).pathname, challenge)
+  assert.equal(new URL(other.url()).pathname, '/notebook')
   await page.getByRole('group', { name: 'Puzzle board' }).waitFor()
   assert.equal(await active(), second.worker)
+  const moves = await page.evaluate(() => Object.keys(localStorage)
+    .filter(key => key.startsWith('schrodingers_shapes_run_'))
+    .map(key => JSON.parse(localStorage.getItem(key)).moves))
+  assert(moves.some(history => history.length === 1 && history[0].shape === 1), 'Saved square placement survives the automatic restart')
+  await other.close()
   const offlineCopy = await page.evaluate(async () => {
     const keys = await caches.keys()
     const registration = await navigator.serviceWorker.getRegistration()
@@ -81,7 +82,7 @@ try {
   await page.goto(origin + '/game')
   await page.getByRole('group', { name: 'Puzzle board' }).waitFor()
   assert.equal(await active(), second.worker)
-  console.log('Verified live update discovery, Later across restarts, multi-window protection, explicit activation, and offline restart.')
+  console.log('Verified automatic detection, installation, restart of all open windows, saved moves, no skip controls, and offline restart.')
 } finally {
   await browser?.close()
   await new Promise(done => server.close(done))

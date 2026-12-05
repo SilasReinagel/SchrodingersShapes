@@ -15,7 +15,11 @@ assert.equal(release.worker, '/sw-' + release.version + '.js')
 assert.equal(await readFile(resolve(dist, release.worker.slice(1)), 'utf8'), worker)
 const handlers = {}
 const storage = new Map()
-let windows = [{ id: 'current' }]
+const navigated = []
+const windows = ['current', 'playing'].map(id => ({
+  id, url: origin + '/game?window=' + id,
+  navigate: async url => { assert(claimed); navigated.push(url) },
+}))
 let claimed = false
 let activated = false
 let online = true
@@ -77,11 +81,12 @@ storage.set('shapes-release-old', new Map())
 storage.set('another-app', new Map())
 corruptPath = '/index.html'
 await assert.rejects(lifetime('install'))
+assert.equal(activated, false)
 assert(storage.has('shapes-release-old'))
 assert([...storage.values()].every(cache => !cache.size))
 corruptPath = undefined
 await lifetime('install')
-assert.equal(activated, false)
+assert.equal(activated, true)
 const saved = storage.get(releaseName)
 assert(!saved.has('/release.json'), 'Update discovery must use the network, not an old release cache')
 online = false
@@ -119,20 +124,15 @@ assert.equal(get('/.netlify/functions/lab-events', 'navigate'), undefined)
 assert.equal(get('/game', 'cors', 'POST'), undefined)
 assert.equal(get('https://example.com/game', 'navigate'), undefined)
 
-const replies = []
-const requestUpdate = () => lifetime('message', { data: 'apply-update', source: { id: 'current', postMessage: value => replies.push(value) } })
-windows.push({ id: 'playing' })
-await requestUpdate()
-assert.deepEqual(replies, ['update-other-windows'])
-assert.equal(activated, false)
-assert(storage.has('shapes-release-old'))
-windows = [{ id: 'current' }]
-await requestUpdate()
-assert(activated)
 await lifetime('activate')
 assert(claimed)
 assert(storage.has(releaseName))
 assert(!storage.has('shapes-release-old'))
 assert(storage.has('another-app'))
+assert.deepEqual(navigated, windows.map(client => client.url))
+// With no previous release, activation prepares offline play without a restart.
+navigated.length = 0
+await lifetime('activate')
+assert.deepEqual(navigated, [])
 const bytes = [...saved.values()].reduce((total, value) => total + value.length, 0)
-console.log('Offline release verified:', saved.size, 'files,', bytes, 'bytes; deep links, integrity and safe update passed.')
+console.log('Offline release verified:', saved.size, 'files,', bytes, 'bytes; deep links, integrity and automatic multi-window update passed.')
